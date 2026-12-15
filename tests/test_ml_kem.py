@@ -330,7 +330,7 @@ class TestML_KEM_KAT(unittest.TestCase):
 class TestML_KEM_Wycheproof(unittest.TestCase):
     def load_vectors(self, filename):
         with open(
-            f"assets/wycheproof/testvectors_v1/{filename}"
+            f"assets/wycheproof/testvectors_v1/{filename}", encoding="utf-8"
         ) as vector_file:
             return json.load(vector_file)
 
