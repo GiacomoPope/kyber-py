@@ -150,7 +150,7 @@ def dk_to_der(kem, dk=None, seed=None, form=None):
             assert seed
             form = "seed"
 
-    if form in ("both", "seed") and not dk:
+    if form in ("both", "expanded") and not dk:
         _, dk = kem.key_derive(seed)
 
     if form == "seed":

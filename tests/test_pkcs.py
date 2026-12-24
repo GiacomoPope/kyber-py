@@ -82,6 +82,11 @@ class BaseTestSetup(object):
 
         self.assertEqual(unpem(pem), unpem(self.dk_seed_priv_pem))
 
+    def test_export_dk_to_pem_expanded_from_seed(self):
+        pem = dk_to_pem(self.kem, seed=self.seed, form="expanded")
+
+        self.assertEqual(unpem(pem), unpem(self.dk_priv_pem))
+
     def test_export_dk_to_seed_with_seed_missing(self):
         with self.assertRaises(ValueError) as e:
             dk_to_pem(self.kem, dk=self.dk, form="seed")
