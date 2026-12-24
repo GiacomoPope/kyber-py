@@ -989,3 +989,85 @@ class TestMalfomedKeys(unittest.TestCase):
             dk_from_der(enc)
 
         self.assertIn("Junk after expandedKey", str(e.exception))
+
+    def _encode_dk(self, private_key):
+        return der.encode_sequence(
+            der.encode_integer(0),
+            der.encode_sequence(
+                der.encode_oid(*self.kem.oid),
+            ),
+            der.encode_octet_string(private_key),
+        )
+
+    def test_dk_wrong_seed_size_in_seed_encoding(self):
+        for seed in (b"", self.seed[:-1], self.seed + b"\x00"):
+            enc = self._encode_dk(der.encode_implicit(0, seed))
+
+            with self.subTest(length=len(seed)):
+                with self.assertRaises(der.UnexpectedDER) as e:
+                    dk_from_der(enc)
+
+                self.assertIn(
+                    "Invalid length of seed in encoding", str(e.exception)
+                )
+
+    def test_dk_empty_expanded_key(self):
+        enc = self._encode_dk(der.encode_octet_string(b""))
+
+        with self.assertRaises(der.UnexpectedDER) as e:
+            dk_from_der(enc)
+
+        self.assertIn(
+            "Invalid expanded key size in encoding", str(e.exception)
+        )
+
+    def test_dk_empty_expanded_key_in_both_encoding(self):
+        enc = self._encode_dk(
+            der.encode_sequence(
+                der.encode_octet_string(self.seed),
+                der.encode_octet_string(b""),
+            )
+        )
+
+        with self.assertRaises(der.UnexpectedDER) as e:
+            dk_from_der(enc)
+
+        self.assertIn(
+            "Invalid expanded key size in encoding", str(e.exception)
+        )
+
+    def test_dk_empty_seed_in_both_encoding(self):
+        enc = self._encode_dk(
+            der.encode_sequence(
+                der.encode_octet_string(b""),
+                der.encode_octet_string(self.dk),
+            )
+        )
+
+        with self.assertRaises(der.UnexpectedDER) as e:
+            dk_from_der(enc)
+
+        self.assertIn("Invalid length of seed in encoding", str(e.exception))
+
+    def test_dk_inconsistent_seed_and_expanded_key(self):
+        # The same two cases as the first and fourth keys in RFC 9935,
+        # Appendix C.4.1: a key from another seed, and one where only the
+        # implicit rejection secret z is different
+        _, other_dk = self.kem.key_derive(b"\x01" * 64)
+        other_z = self.dk[:-32] + b"\x01" * 32
+
+        for name, dk in (("other seed", other_dk), ("other z", other_z)):
+            enc = self._encode_dk(
+                der.encode_sequence(
+                    der.encode_octet_string(self.seed),
+                    der.encode_octet_string(dk),
+                )
+            )
+
+            with self.subTest(name):
+                with self.assertRaises(der.UnexpectedDER) as e:
+                    dk_from_der(enc)
+
+                self.assertIn(
+                    "Seed and expandedKey do not match", str(e.exception)
+                )

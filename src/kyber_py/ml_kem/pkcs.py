@@ -234,7 +234,6 @@ def dk_from_der(enc_key):
 
     seed = None
     expanded = None
-    ek = None
 
     if der.str_idx_as_int(priv_key, 0) == 0x04:
         # we have OCTET STRING: expanded only format
@@ -256,17 +255,20 @@ def dk_from_der(enc_key):
         if empty:
             raise der.UnexpectedDER("Junk after seed encoding")
 
-    if expanded and len(expanded) != kem._dk_size():
+    if expanded is not None and len(expanded) != kem._dk_size():
         raise der.UnexpectedDER("Invalid expanded key size in encoding")
 
-    if not expanded:
-        ek, expanded = kem.key_derive(seed)
-
-    if seed and len(seed) != 64:
+    if seed is not None and len(seed) != 64:
         raise der.UnexpectedDER("Invalid length of seed in encoding")
 
-    if not ek:
+    if seed is None:
         ek = expanded[384 * kem.k : 768 * kem.k + 32]
+    else:
+        ek, derived = kem.key_derive(seed)
+        # Seed consistency check from RFC 9935, Section 8
+        if expanded is not None and expanded != derived:
+            raise der.UnexpectedDER("Seed and expandedKey do not match")
+        expanded = derived
 
     return kem, expanded, seed, ek
 
